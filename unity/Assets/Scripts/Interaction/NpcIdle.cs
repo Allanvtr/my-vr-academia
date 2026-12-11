@@ -74,6 +74,48 @@ public class NpcIdle : MonoBehaviour
     private float peso = 1f;
     private float pesoVelocidade;
 
+    // Controlados por outros scripts (ex.: NpcCochicho).
+    private bool emConversa = false;
+    private float giroTroncoAlvo = 0f;
+    private float giroTroncoAtual = 0f;
+    private float giroTroncoVelocidade;
+
+    /// <summary>
+    /// Enquanto verdadeiro, o NPC não inicia acenos nem olhadas próprias,
+    /// deixando a cabeça livre para quem o controla.
+    /// </summary>
+    public bool EmConversa
+    {
+        get => emConversa;
+        set
+        {
+            if (value == emConversa) return;
+            emConversa = value;
+
+            if (gaze != null)
+            {
+                gaze.AcenoGraus = 0f;
+                if (fimOlharEmVolta >= 0f) gaze.VoltarAoApresentador();
+            }
+
+            inicioAceno = -1f;
+            fimOlharEmVolta = -1f;
+
+            float agora = Time.time;
+            proximoAceno = agora + Sortear(intervaloAceno);
+            proximoOlharEmVolta = agora + Sortear(intervaloOlharEmVolta);
+        }
+    }
+
+    /// <summary>
+    /// Giro extra do tronco em graus (positivo = para a direita do NPC), aplicado com suavização.
+    /// </summary>
+    public float GiroTroncoGraus
+    {
+        get => giroTroncoAlvo;
+        set => giroTroncoAlvo = value;
+    }
+
     private void Start()
     {
         rng = semente != 0 ? new System.Random(semente) : new System.Random(System.Guid.NewGuid().GetHashCode());
@@ -112,8 +154,9 @@ public class NpcIdle : MonoBehaviour
         peso = Mathf.SmoothDamp(peso, maoLevantada ? pesoComMaoLevantada : 1f, ref pesoVelocidade, 0.3f);
 
         AtualizarPostura(agora);
+        giroTroncoAtual = Mathf.SmoothDamp(giroTroncoAtual, giroTroncoAlvo, ref giroTroncoVelocidade, 0.4f);
 
-        if (gaze != null && gaze.enabled)
+        if (gaze != null && gaze.enabled && !emConversa)
         {
             AtualizarAceno(agora, maoLevantada);
             AtualizarOlharEmVolta(agora, maoLevantada);
@@ -143,10 +186,10 @@ public class NpcIdle : MonoBehaviour
         // Metade da postura e do balanço em cada osso do tronco; a respiração fica no peito.
         float pitchBase = posturaAtual.x * 0.5f;
         float rollBase = (posturaAtual.y + balancoRoll) * 0.5f;
-        float yawBase = balancoYaw * 0.5f;
+        float yawBase = balancoYaw * 0.5f * peso + giroTroncoAtual * 0.5f;
 
-        ossoTronco?.Aplicar(Desvio(yawBase * peso, pitchBase * peso, rollBase * peso, frente, cima, direita));
-        ossoPeito?.Aplicar(Desvio(yawBase * peso, (pitchBase + respiracao) * peso, rollBase * peso, frente, cima, direita));
+        ossoTronco?.Aplicar(Desvio(yawBase, pitchBase * peso, rollBase * peso, frente, cima, direita));
+        ossoPeito?.Aplicar(Desvio(yawBase, (pitchBase + respiracao) * peso, rollBase * peso, frente, cima, direita));
     }
 
     private static Quaternion Desvio(float yaw, float pitchFrente, float roll, Vector3 frente, Vector3 cima, Vector3 direita)
