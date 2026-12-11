@@ -16,6 +16,14 @@ public class GazeAnimation : MonoBehaviour
     public bool PerguntaRespondida => perguntaRespondida;
     public Transform PontoOlhar => pontoOlhar != null ? pontoOlhar : transform;
 
+    private void Awake()
+    {
+        // Todo personagem da plateia olha para o apresentador.
+        // Se o componente já foi adicionado no editor, mantém a configuração de lá.
+        if (!TryGetComponent<NpcGaze>(out _))
+            gameObject.AddComponent<NpcGaze>();
+    }
+
     private void Start()
     {
         animator = GetComponentInChildren<Animator>();
