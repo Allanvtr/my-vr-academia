@@ -38,10 +38,10 @@ public class NpcGaze : MonoBehaviour
     private void Start()
     {
         if (cabeca == null)
-            cabeca = BuscarFilho(transform, "head.x");
+            cabeca = OssoRotacao.BuscarFilho(transform, "head.x");
 
         if (pescoco == null)
-            pescoco = BuscarFilho(transform, "neck.x");
+            pescoco = OssoRotacao.BuscarFilho(transform, "neck.x");
 
         if (cabeca == null)
         {
@@ -128,53 +128,5 @@ public class NpcGaze : MonoBehaviour
 
         Camera qualquer = FindFirstObjectByType<Camera>();
         return qualquer != null ? qualquer.transform : null;
-    }
-
-    private static Transform BuscarFilho(Transform raiz, string nome)
-    {
-        if (raiz.name == nome)
-            return raiz;
-
-        foreach (Transform filho in raiz)
-        {
-            Transform encontrado = BuscarFilho(filho, nome);
-            if (encontrado != null)
-                return encontrado;
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    /// Aplica um desvio sobre a pose do Animator. Se o Animator não animar
-    /// este osso, reaproveita a pose base guardada para não acumular rotação.
-    /// </summary>
-    private class OssoRotacao
-    {
-        private readonly Transform osso;
-        private Quaternion poseBaseLocal;
-        private Quaternion ultimaAplicadaLocal;
-        private bool aplicouAntes = false;
-
-        public OssoRotacao(Transform osso)
-        {
-            this.osso = osso;
-            poseBaseLocal = osso.localRotation;
-        }
-
-        public void Aplicar(Quaternion desvioMundo)
-        {
-            bool animatorEscreveu = !aplicouAntes || osso.localRotation != ultimaAplicadaLocal;
-
-            if (animatorEscreveu)
-                poseBaseLocal = osso.localRotation;
-            else
-                osso.localRotation = poseBaseLocal;
-
-            osso.rotation = desvioMundo * osso.rotation;
-
-            ultimaAplicadaLocal = osso.localRotation;
-            aplicouAntes = true;
-        }
     }
 }
