@@ -44,8 +44,8 @@ public class NpcIdle : MonoBehaviour
     public float duracaoAceno = 0.6f;
 
     [Header("Negação (balançar a cabeça)")]
-    // Mais rara que o aceno. Para o estudo, algo como (120, 300).
-    public Vector2 intervaloNegacao = new(20f, 40f);
+    // Mais rara que o aceno. Para testar mais rápido, algo como (20, 40).
+    public Vector2 intervaloNegacao = new(120f, 300f);
     [Range(0f, 30f)] public float amplitudeNegacao = 12f;
     public float duracaoNegacao = 0.55f;
     public Vector2Int repeticoesNegacao = new(2, 4);

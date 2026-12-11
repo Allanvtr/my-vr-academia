@@ -13,8 +13,8 @@ public class NpcCochicho : MonoBehaviour
     public bool ativo = true;
 
     [Header("Frequência")]
-    // Valores altos para teste. Para o estudo, algo como (60, 120).
-    public Vector2 intervalo = new(8f, 14f);
+    // Para testar mais rápido, algo como (8, 14).
+    public Vector2 intervalo = new(60f, 120f);
     public Vector2 duracao = new(2f, 4f);
 
     [Header("Vizinhos")]
