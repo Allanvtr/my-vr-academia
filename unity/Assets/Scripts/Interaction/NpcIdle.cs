@@ -22,14 +22,21 @@ public class NpcIdle : MonoBehaviour
     [Range(0f, 5f)] public float amplitudeRespiracao = 1.2f;
 
     [Header("Balanço")]
-    [Range(0f, 5f)] public float amplitudeBalanco = 1.5f;
-    public float velocidadeBalanco = 0.08f;
+    [Range(0f, 5f)] public float amplitudeBalanco = 3f;
+    public float velocidadeBalanco = 0.15f;
 
     [Header("Postura")]
-    public Vector2 intervaloPostura = new(20f, 60f);
+    public Vector2 intervaloPostura = new(8f, 20f);
     [Range(0f, 10f)] public float inclinacaoFrenteMaxima = 4f;
     [Range(0f, 10f)] public float inclinacaoLadoMaxima = 2.5f;
-    public float transicaoPostura = 1.5f;
+    public float transicaoPostura = 2.5f;
+
+    [Header("Movimento contínuo (o que nunca para)")]
+    public Vector2 amplitudeDerivaCabeca = new(4f, 2.5f); // x = giro lateral, y = inclinação (graus)
+    public float velocidadeDerivaCabeca = 0.35f;
+    [Range(0f, 5f)] public float amplitudeOmbros = 1.5f;
+    [Range(0f, 8f)] public float amplitudeMaos = 3f;
+    [Range(0f, 3f)] public float amplitudeBalancoRapido = 0.5f;
 
     [Header("Aceno de cabeça")]
     public Vector2 intervaloAceno = new(6f, 20f);
@@ -59,6 +66,8 @@ public class NpcIdle : MonoBehaviour
 
     private OssoRotacao ossoTronco;
     private OssoRotacao ossoPeito;
+    private OssoRotacao ossoOmbroD, ossoOmbroE, ossoMaoD, ossoMaoE;
+    private float[] sementesRuido;
 
     private float frequenciaRespiracao;
     private float faseRespiracao;
@@ -149,6 +158,15 @@ public class NpcIdle : MonoBehaviour
         if (ossoTronco == null && ossoPeito == null)
             Debug.LogWarning($"[IDLE] {name}: ossos do tronco não encontrados. Só os movimentos de cabeça vão funcionar.");
 
+        ossoOmbroD = CriarOsso("shoulder.r");
+        ossoOmbroE = CriarOsso("shoulder.l");
+        ossoMaoD = CriarOsso("hand.r");
+        ossoMaoE = CriarOsso("hand.l");
+
+        sementesRuido = new float[16];
+        for (int i = 0; i < sementesRuido.Length; i++)
+            sementesRuido[i] = Sortear(0f, 1000f);
+
         frequenciaRespiracao = Sortear(respiracoesPorMinuto) / 60f;
         faseRespiracao = Sortear(0f, Mathf.PI * 2f);
         ruidoX = Sortear(0f, 1000f);
@@ -169,6 +187,11 @@ public class NpcIdle : MonoBehaviour
         peso = Mathf.SmoothDamp(peso, maoLevantada ? pesoComMaoLevantada : 1f, ref pesoVelocidade, 0.3f);
 
         AtualizarPostura(agora);
+
+        if (gaze != null)
+            gaze.DerivaGraus = new Vector2(
+                (Ruido(10, velocidadeDerivaCabeca) * 0.7f + Ruido(11, velocidadeDerivaCabeca * 2.3f) * 0.3f) * amplitudeDerivaCabeca.x,
+                (Ruido(12, velocidadeDerivaCabeca) * 0.7f + Ruido(13, velocidadeDerivaCabeca * 2.3f) * 0.3f) * amplitudeDerivaCabeca.y);
         giroTroncoAtual = Mathf.SmoothDamp(giroTroncoAtual, giroTroncoAlvo, ref giroTroncoVelocidade, 0.4f);
 
         if (gaze != null && gaze.enabled && !emConversa)
@@ -196,8 +219,10 @@ public class NpcIdle : MonoBehaviour
 
         float respiracao = Mathf.Sin(t * frequenciaRespiracao * Mathf.PI * 2f + faseRespiracao) * amplitudeRespiracao;
 
-        float balancoYaw = (Mathf.PerlinNoise(ruidoX + t * velocidadeBalanco, 0f) - 0.5f) * 2f * amplitudeBalanco;
-        float balancoRoll = (Mathf.PerlinNoise(0f, ruidoY + t * velocidadeBalanco) - 0.5f) * 2f * amplitudeBalanco;
+        float balancoYaw = (Mathf.PerlinNoise(ruidoX + t * velocidadeBalanco, 0f) - 0.5f) * 2f * amplitudeBalanco
+                         + Ruido(0, 0.3f) * amplitudeBalancoRapido;
+        float balancoRoll = (Mathf.PerlinNoise(0f, ruidoY + t * velocidadeBalanco) - 0.5f) * 2f * amplitudeBalanco
+                          + Ruido(1, 0.25f) * amplitudeBalancoRapido;
 
         // Metade da postura e do balanço em cada osso do tronco; a respiração fica no peito.
         float pitchBase = posturaAtual.x * 0.5f;
@@ -206,6 +231,26 @@ public class NpcIdle : MonoBehaviour
 
         ossoTronco?.Aplicar(Desvio(yawBase, pitchBase * peso, rollBase * peso, frente, cima, direita));
         ossoPeito?.Aplicar(Desvio(yawBase, (pitchBase + respiracao) * peso, rollBase * peso, frente, cima, direita));
+
+        // Ombros sobem um pouco com a respiração e derivam; as mãos nunca ficam congeladas.
+        float ombroResp = respiracao * 0.6f;
+        ossoOmbroD?.Aplicar(Desvio(Ruido(2, 0.2f) * amplitudeOmbros * peso, 0f, (-ombroResp + Ruido(3, 0.2f) * amplitudeOmbros * 0.5f) * peso, frente, cima, direita));
+        ossoOmbroE?.Aplicar(Desvio(Ruido(4, 0.2f) * amplitudeOmbros * peso, 0f, (ombroResp + Ruido(5, 0.2f) * amplitudeOmbros * 0.5f) * peso, frente, cima, direita));
+        ossoMaoD?.Aplicar(Desvio(Ruido(6, 0.3f) * amplitudeMaos * peso, Ruido(7, 0.25f) * amplitudeMaos * peso, 0f, frente, cima, direita));
+        ossoMaoE?.Aplicar(Desvio(Ruido(8, 0.3f) * amplitudeMaos * peso, Ruido(9, 0.25f) * amplitudeMaos * peso, 0f, frente, cima, direita));
+    }
+
+    private OssoRotacao CriarOsso(string nome)
+    {
+        Transform osso = OssoRotacao.BuscarFilho(transform, nome);
+        return osso != null ? new OssoRotacao(osso) : null;
+    }
+
+    /// <summary>Ruído suave contínuo entre -1 e 1, próprio de cada NPC.</summary>
+    private float Ruido(int canal, float velocidade)
+    {
+        float n = Mathf.PerlinNoise(sementesRuido[canal] + Time.time * velocidade, sementesRuido[canal] * 0.37f);
+        return Mathf.Clamp((n - 0.5f) * 2.4f, -1f, 1f);
     }
 
     private static Quaternion Desvio(float yaw, float pitchFrente, float roll, Vector3 frente, Vector3 cima, Vector3 direita)
@@ -254,7 +299,11 @@ public class NpcIdle : MonoBehaviour
         }
 
         float fase = (decorrido % duracaoAceno) / duracaoAceno;
-        gaze.AcenoGraus = Mathf.Sin(fase * Mathf.PI) * amplitudeAcenoAtual;
+
+        // Começa e termina com velocidade zero, e cada repetição é menor que a anterior.
+        float curva = (1f - Mathf.Cos(fase * Mathf.PI * 2f)) * 0.5f;
+        float reducao = Mathf.Pow(0.6f, Mathf.Floor(decorrido / duracaoAceno));
+        gaze.AcenoGraus = curva * reducao * amplitudeAcenoAtual;
     }
 
     private void AtualizarNegacao(float agora, bool maoLevantada)
