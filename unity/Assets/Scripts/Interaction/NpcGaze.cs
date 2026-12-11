@@ -40,6 +40,7 @@ public class NpcGaze : MonoBehaviour
     private Vector3 alvoTemporario;
     private float acenoGraus = 0f;
     private float negacaoGraus = 0f;
+    private Vector2 derivaGraus = Vector2.zero;
 
     /// <summary>
     /// Inclinação extra da cabeça para baixo, em graus, somada ao olhar (usada no aceno).
@@ -57,6 +58,16 @@ public class NpcGaze : MonoBehaviour
     {
         get => negacaoGraus;
         set => negacaoGraus = value;
+    }
+
+    /// <summary>
+    /// Deriva contínua da cabeça (x = giro lateral, y = inclinação, positivo = para cima), em graus,
+    /// somada ao olhar. Faz o olhar nunca ficar perfeitamente parado.
+    /// </summary>
+    public Vector2 DerivaGraus
+    {
+        get => derivaGraus;
+        set => derivaGraus = value;
     }
 
     /// <summary>
@@ -152,7 +163,8 @@ public class NpcGaze : MonoBehaviour
         if (ossoPescoco != null)
             ossoPescoco.Aplicar(Desvio(yawAtual * parcela, pitchAtual * parcela, cima, direita));
 
-        ossoCabeca.Aplicar(Desvio(yawAtual * (1f - parcela) + negacaoGraus, pitchAtual * (1f - parcela) - acenoGraus, cima, direita));
+        ossoCabeca.Aplicar(Desvio(yawAtual * (1f - parcela) + negacaoGraus + derivaGraus.x,
+                                  pitchAtual * (1f - parcela) - acenoGraus + derivaGraus.y, cima, direita));
     }
 
     private static Quaternion Desvio(float yaw, float pitch, Vector3 cima, Vector3 direita)
