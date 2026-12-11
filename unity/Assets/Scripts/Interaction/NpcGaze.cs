@@ -39,6 +39,7 @@ public class NpcGaze : MonoBehaviour
     private bool temAlvoTemporario = false;
     private Vector3 alvoTemporario;
     private float acenoGraus = 0f;
+    private float negacaoGraus = 0f;
 
     /// <summary>
     /// Inclinação extra da cabeça para baixo, em graus, somada ao olhar (usada no aceno).
@@ -47,6 +48,15 @@ public class NpcGaze : MonoBehaviour
     {
         get => acenoGraus;
         set => acenoGraus = value;
+    }
+
+    /// <summary>
+    /// Giro extra da cabeça para o lado, em graus, somado ao olhar (usado na negação).
+    /// </summary>
+    public float NegacaoGraus
+    {
+        get => negacaoGraus;
+        set => negacaoGraus = value;
     }
 
     /// <summary>
@@ -142,7 +152,7 @@ public class NpcGaze : MonoBehaviour
         if (ossoPescoco != null)
             ossoPescoco.Aplicar(Desvio(yawAtual * parcela, pitchAtual * parcela, cima, direita));
 
-        ossoCabeca.Aplicar(Desvio(yawAtual * (1f - parcela), pitchAtual * (1f - parcela) - acenoGraus, cima, direita));
+        ossoCabeca.Aplicar(Desvio(yawAtual * (1f - parcela) + negacaoGraus, pitchAtual * (1f - parcela) - acenoGraus, cima, direita));
     }
 
     private static Quaternion Desvio(float yaw, float pitch, Vector3 cima, Vector3 direita)
