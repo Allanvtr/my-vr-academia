@@ -17,10 +17,13 @@ public class GazeAnimation : MonoBehaviour
 
     private void Awake()
     {
-        // Todo personagem da plateia olha para o apresentador.
-        // Se o componente já foi adicionado no editor, mantém a configuração de lá.
+        // Todo personagem da plateia olha para o apresentador e se move sutilmente.
+        // Se os componentes já foram adicionados no editor, mantém a configuração de lá.
         if (!TryGetComponent<NpcGaze>(out _))
             gameObject.AddComponent<NpcGaze>();
+
+        if (!TryGetComponent<NpcIdle>(out _))
+            gameObject.AddComponent<NpcIdle>();
     }
 
     private void Start()
