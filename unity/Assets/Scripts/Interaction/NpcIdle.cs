@@ -36,6 +36,13 @@ public class NpcIdle : MonoBehaviour
     public Vector2 amplitudeAceno = new(6f, 10f);
     public float duracaoAceno = 0.6f;
 
+    [Header("Negação (balançar a cabeça)")]
+    // Mais rara que o aceno. Para o estudo, algo como (120, 300).
+    public Vector2 intervaloNegacao = new(20f, 40f);
+    [Range(0f, 30f)] public float amplitudeNegacao = 12f;
+    public float duracaoNegacao = 0.55f;
+    public Vector2Int repeticoesNegacao = new(2, 4);
+
     [Header("Olhar em volta")]
     public Vector2 intervaloOlharEmVolta = new(12f, 30f);
     public Vector2 duracaoOlharEmVolta = new(1f, 3f);
@@ -68,6 +75,10 @@ public class NpcIdle : MonoBehaviour
     private float amplitudeAcenoAtual;
     private int repeticoesAceno;
 
+    private float proximaNegacao;
+    private float inicioNegacao = -1f;
+    private int repeticoesNegacaoAtual;
+
     private float proximoOlharEmVolta;
     private float fimOlharEmVolta = -1f;
 
@@ -95,10 +106,13 @@ public class NpcIdle : MonoBehaviour
             if (gaze != null)
             {
                 gaze.AcenoGraus = 0f;
+                gaze.NegacaoGraus = 0f;
                 if (fimOlharEmVolta >= 0f) gaze.VoltarAoApresentador();
             }
 
             inicioAceno = -1f;
+            inicioNegacao = -1f;
+            proximaNegacao = Time.time + Sortear(intervaloNegacao);
             fimOlharEmVolta = -1f;
 
             float agora = Time.time;
@@ -143,6 +157,7 @@ public class NpcIdle : MonoBehaviour
         float agora = Time.time;
         proximaPostura = agora + Sortear(intervaloPostura);
         proximoAceno = agora + Sortear(intervaloAceno);
+        proximaNegacao = agora + Sortear(intervaloNegacao);
         proximoOlharEmVolta = agora + Sortear(intervaloOlharEmVolta);
     }
 
@@ -159,6 +174,7 @@ public class NpcIdle : MonoBehaviour
         if (gaze != null && gaze.enabled && !emConversa)
         {
             AtualizarAceno(agora, maoLevantada);
+            AtualizarNegacao(agora, maoLevantada);
             AtualizarOlharEmVolta(agora, maoLevantada);
         }
     }
@@ -218,7 +234,7 @@ public class NpcIdle : MonoBehaviour
     {
         if (inicioAceno < 0f)
         {
-            if (agora < proximoAceno || maoLevantada || fimOlharEmVolta >= 0f)
+            if (agora < proximoAceno || maoLevantada || fimOlharEmVolta >= 0f || inicioNegacao >= 0f)
                 return;
 
             inicioAceno = agora;
@@ -241,6 +257,33 @@ public class NpcIdle : MonoBehaviour
         gaze.AcenoGraus = Mathf.Sin(fase * Mathf.PI) * amplitudeAcenoAtual;
     }
 
+    private void AtualizarNegacao(float agora, bool maoLevantada)
+    {
+        if (inicioNegacao < 0f)
+        {
+            if (agora < proximaNegacao || maoLevantada || inicioAceno >= 0f || fimOlharEmVolta >= 0f)
+                return;
+
+            inicioNegacao = agora;
+            repeticoesNegacaoAtual = rng.Next(repeticoesNegacao.x, repeticoesNegacao.y + 1);
+        }
+
+        float decorrido = agora - inicioNegacao;
+        float duracaoTotal = duracaoNegacao * repeticoesNegacaoAtual;
+
+        if (decorrido >= duracaoTotal || maoLevantada)
+        {
+            gaze.NegacaoGraus = 0f;
+            inicioNegacao = -1f;
+            proximaNegacao = agora + Sortear(intervaloNegacao);
+            return;
+        }
+
+        // Balanço de um lado para o outro, com entrada e saída suaves.
+        float envelope = Mathf.Sin(decorrido / duracaoTotal * Mathf.PI);
+        gaze.NegacaoGraus = Mathf.Sin(decorrido / duracaoNegacao * Mathf.PI * 2f) * amplitudeNegacao * envelope;
+    }
+
     private void AtualizarOlharEmVolta(float agora, bool maoLevantada)
     {
         if (fimOlharEmVolta >= 0f)
@@ -254,7 +297,7 @@ public class NpcIdle : MonoBehaviour
             return;
         }
 
-        if (agora < proximoOlharEmVolta || maoLevantada || inicioAceno >= 0f)
+        if (agora < proximoOlharEmVolta || maoLevantada || inicioAceno >= 0f || inicioNegacao >= 0f)
             return;
 
         gaze.OlharPara(EscolherPontoParaOlhar());
