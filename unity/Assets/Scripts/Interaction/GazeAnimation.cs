@@ -2,7 +2,6 @@
 
 public class GazeAnimation : MonoBehaviour
 {
-    [Tooltip("Ponto usado para medir o olhar (ideal: cabeça). Se vazio, usa a posição do objeto.")]
     public Transform pontoOlhar;
 
     private int perguntaIndex = -1;

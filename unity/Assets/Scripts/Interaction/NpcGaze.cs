@@ -9,30 +9,18 @@ using UnityEngine;
 public class NpcGaze : MonoBehaviour
 {
     [Header("Referências (preenchidas automaticamente se vazias)")]
-    [Tooltip("Osso da cabeça. Se vazio, procura 'head.x' na hierarquia.")]
     public Transform cabeca;
-
-    [Tooltip("Osso do pescoço. Se vazio, procura 'neck.x' na hierarquia.")]
     public Transform pescoco;
-
-    [Tooltip("Para onde olhar. Se vazio, usa a câmera do jogador.")]
     public Transform alvo;
 
     [Header("Limites")]
     [Range(0f, 90f)] public float yawMaximo = 60f;
     [Range(0f, 60f)] public float pitchMaximo = 25f;
-
-    [Tooltip("Se o alvo estiver mais para o lado do que isso, o NPC volta a olhar para frente.")]
     [Range(0f, 180f)] public float anguloDesistir = 110f;
 
     [Header("Movimento")]
-    [Tooltip("Tempo aproximado (s) para a cabeça alcançar o alvo.")]
     public float suavizacao = 0.35f;
-
-    [Tooltip("Fração da rotação feita pelo pescoço; o resto fica com a cabeça.")]
     [Range(0f, 1f)] public float parcelaPescoco = 0.35f;
-
-    [Tooltip("Intensidade do olhar (0 = desligado, 1 = olha direto para o alvo).")]
     [Range(0f, 1f)] public float peso = 1f;
 
     private float yawAtual;
