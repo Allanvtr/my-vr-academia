@@ -9,30 +9,18 @@ using UnityEngine;
 public class NpcGaze : MonoBehaviour
 {
     [Header("Referências (preenchidas automaticamente se vazias)")]
-    [Tooltip("Osso da cabeça. Se vazio, procura 'head.x' na hierarquia.")]
     public Transform cabeca;
-
-    [Tooltip("Osso do pescoço. Se vazio, procura 'neck.x' na hierarquia.")]
     public Transform pescoco;
-
-    [Tooltip("Para onde olhar. Se vazio, usa a câmera do jogador.")]
     public Transform alvo;
 
     [Header("Limites")]
     [Range(0f, 90f)] public float yawMaximo = 60f;
     [Range(0f, 60f)] public float pitchMaximo = 25f;
-
-    [Tooltip("Se o alvo estiver mais para o lado do que isso, o NPC volta a olhar para frente.")]
     [Range(0f, 180f)] public float anguloDesistir = 110f;
 
     [Header("Movimento")]
-    [Tooltip("Tempo aproximado (s) para a cabeça alcançar o alvo.")]
     public float suavizacao = 0.35f;
-
-    [Tooltip("Fração da rotação feita pelo pescoço; o resto fica com a cabeça.")]
     [Range(0f, 1f)] public float parcelaPescoco = 0.35f;
-
-    [Tooltip("Intensidade do olhar (0 = desligado, 1 = olha direto para o alvo).")]
     [Range(0f, 1f)] public float peso = 1f;
 
     private float yawAtual;
@@ -47,13 +35,86 @@ public class NpcGaze : MonoBehaviour
     private OssoRotacao ossoCabeca;
     private OssoRotacao ossoPescoco;
 
+    // Ajustes vindos de outros scripts (ex.: NpcIdle).
+    private bool temAlvoTemporario = false;
+    private Vector3 alvoTemporario;
+    private float acenoGraus = 0f;
+    private float negacaoGraus = 0f;
+    private Vector2 derivaGraus = Vector2.zero;
+
+    /// <summary>
+    /// Inclinação extra da cabeça para baixo, em graus, somada ao olhar (usada no aceno).
+    /// </summary>
+    public float AcenoGraus
+    {
+        get => acenoGraus;
+        set => acenoGraus = value;
+    }
+
+    /// <summary>
+    /// Giro extra da cabeça para o lado, em graus, somado ao olhar (usado na negação).
+    /// </summary>
+    public float NegacaoGraus
+    {
+        get => negacaoGraus;
+        set => negacaoGraus = value;
+    }
+
+    /// <summary>
+    /// Deriva contínua da cabeça (x = giro lateral, y = inclinação, positivo = para cima), em graus,
+    /// somada ao olhar. Faz o olhar nunca ficar perfeitamente parado.
+    /// </summary>
+    public Vector2 DerivaGraus
+    {
+        get => derivaGraus;
+        set => derivaGraus = value;
+    }
+
+    /// <summary>
+    /// Olha para um ponto qualquer em vez do apresentador, até <see cref="VoltarAoApresentador"/>.
+    /// </summary>
+    public void OlharPara(Vector3 ponto)
+    {
+        alvoTemporario = ponto;
+        temAlvoTemporario = true;
+    }
+
+    public void VoltarAoApresentador()
+    {
+        temAlvoTemporario = false;
+    }
+
+    /// <summary>
+    /// Eixos do corpo do NPC (frente, cima, direita), já corrigidos para modelos virados para -Z.
+    /// Retorna false enquanto o apresentador ainda não foi encontrado.
+    /// </summary>
+    public bool TentarObterEixos(out Vector3 frente, out Vector3 cima, out Vector3 direita)
+    {
+        cima = transform.up;
+        frente = transform.forward;
+        direita = transform.right;
+
+        if (alvo == null)
+            alvo = EncontrarCamera();
+
+        if (alvo == null)
+            return false;
+
+        if (!frenteDetectada)
+            DetectarFrente();
+
+        frente = transform.forward * sinalFrente;
+        direita = Vector3.Cross(cima, frente);
+        return true;
+    }
+
     private void Start()
     {
         if (cabeca == null)
-            cabeca = BuscarFilho(transform, "head.x");
+            cabeca = OssoRotacao.BuscarFilho(transform, "head.x");
 
         if (pescoco == null)
-            pescoco = BuscarFilho(transform, "neck.x");
+            pescoco = OssoRotacao.BuscarFilho(transform, "neck.x");
 
         if (cabeca == null)
         {
@@ -71,20 +132,11 @@ public class NpcGaze : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (alvo == null)
-        {
-            alvo = EncontrarCamera();
-            if (alvo == null) return;
-        }
+        if (!TentarObterEixos(out Vector3 frente, out Vector3 cima, out Vector3 direita))
+            return;
 
-        if (!frenteDetectada)
-            DetectarFrente();
-
-        Vector3 frente = transform.forward * sinalFrente;
-        Vector3 cima = transform.up;
-        Vector3 direita = Vector3.Cross(cima, frente);
-
-        Vector3 direcao = alvo.position - cabeca.position;
+        Vector3 pontoAlvo = temAlvoTemporario ? alvoTemporario : alvo.position;
+        Vector3 direcao = pontoAlvo - cabeca.position;
 
         // Ângulos do alvo no referencial do corpo do NPC.
         float x = Vector3.Dot(direcao, direita);
@@ -111,7 +163,8 @@ public class NpcGaze : MonoBehaviour
         if (ossoPescoco != null)
             ossoPescoco.Aplicar(Desvio(yawAtual * parcela, pitchAtual * parcela, cima, direita));
 
-        ossoCabeca.Aplicar(Desvio(yawAtual * (1f - parcela), pitchAtual * (1f - parcela), cima, direita));
+        ossoCabeca.Aplicar(Desvio(yawAtual * (1f - parcela) + negacaoGraus + derivaGraus.x,
+                                  pitchAtual * (1f - parcela) - acenoGraus + derivaGraus.y, cima, direita));
     }
 
     private static Quaternion Desvio(float yaw, float pitch, Vector3 cima, Vector3 direita)
@@ -140,53 +193,5 @@ public class NpcGaze : MonoBehaviour
 
         Camera qualquer = FindFirstObjectByType<Camera>();
         return qualquer != null ? qualquer.transform : null;
-    }
-
-    private static Transform BuscarFilho(Transform raiz, string nome)
-    {
-        if (raiz.name == nome)
-            return raiz;
-
-        foreach (Transform filho in raiz)
-        {
-            Transform encontrado = BuscarFilho(filho, nome);
-            if (encontrado != null)
-                return encontrado;
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    /// Aplica um desvio sobre a pose do Animator. Se o Animator não animar
-    /// este osso, reaproveita a pose base guardada para não acumular rotação.
-    /// </summary>
-    private class OssoRotacao
-    {
-        private readonly Transform osso;
-        private Quaternion poseBaseLocal;
-        private Quaternion ultimaAplicadaLocal;
-        private bool aplicouAntes = false;
-
-        public OssoRotacao(Transform osso)
-        {
-            this.osso = osso;
-            poseBaseLocal = osso.localRotation;
-        }
-
-        public void Aplicar(Quaternion desvioMundo)
-        {
-            bool animatorEscreveu = !aplicouAntes || osso.localRotation != ultimaAplicadaLocal;
-
-            if (animatorEscreveu)
-                poseBaseLocal = osso.localRotation;
-            else
-                osso.localRotation = poseBaseLocal;
-
-            osso.rotation = desvioMundo * osso.rotation;
-
-            ultimaAplicadaLocal = osso.localRotation;
-            aplicouAntes = true;
-        }
     }
 }
