@@ -7,5 +7,4 @@ public class GameConfig
     public int Publico = 10;
     public int Ruido = 0;
     public int Brilho = 2;
-    public int Semente = 0; // 0 = derivada do OperationId
 }
