@@ -33,7 +33,7 @@ public class NpcCochicho : MonoBehaviour
     [Range(1f, 20f)] public float anguloOlharApresentador = 8f;
     public float tempoParaSerPego = 0.4f;
 
-    public int semente = 0; // 0 = usa a semente da sessão
+    public int semente = 0; // 0 = semente aleatória a cada execução
 
     private class Participante
     {
@@ -66,21 +66,18 @@ public class NpcCochicho : MonoBehaviour
 
     private void Start()
     {
-        rng = semente != 0 ? new System.Random(semente) : SementeSessao.Criar("cochicho");
+        rng = semente != 0 ? new System.Random(semente) : new System.Random(System.Guid.NewGuid().GetHashCode());
         proximoCochicho = Time.time + Sortear(intervalo);
     }
 
     private void Update()
     {
         float agora = Time.time;
-        List<GazeAnimation> alunos = CoordenadorPlateia.AlunosAtivos();
-
-        if (PerguntaEmAndamento())
-            ultimaPergunta = agora;
+        GazeAnimation[] alunos = FindObjectsByType<GazeAnimation>(FindObjectsSortMode.None);
 
         foreach (GazeAnimation a in alunos)
         {
-            if (a.MaoLevantada)
+            if (a.isActiveAndEnabled && a.MaoLevantada)
                 ultimaPergunta = agora;
         }
 
@@ -97,12 +94,12 @@ public class NpcCochicho : MonoBehaviour
             proximoCochicho = agora + 1f; // tenta de novo em breve
     }
 
-    private bool IniciarConversa(List<GazeAnimation> alunos, float agora)
+    private bool IniciarConversa(GazeAnimation[] alunos, float agora)
     {
         List<GazeAnimation> livres = new();
         foreach (GazeAnimation a in alunos)
         {
-            if (!a.MaoLevantada && a.GetComponent<NpcGaze>() != null)
+            if (a.isActiveAndEnabled && !a.MaoLevantada && a.GetComponent<NpcGaze>() != null)
                 livres.Add(a);
         }
 
@@ -171,7 +168,7 @@ public class NpcCochicho : MonoBehaviour
 
     private void AtualizarConversa(float agora)
     {
-        bool interromper = !ativo || PerguntaEmAndamento();
+        bool interromper = !ativo;
 
         foreach (Participante p in par)
         {
@@ -262,9 +259,6 @@ public class NpcCochicho : MonoBehaviour
         Vector3 delta = p.parceiro.transform.position - p.aluno.transform.position;
         return Vector3.Dot(delta, direita) >= 0f ? 1f : -1f;
     }
-
-    private static bool PerguntaEmAndamento() =>
-        CoordenadorPlateia.Instancia != null && CoordenadorPlateia.Instancia.PerguntaEmAndamento;
 
     private bool FoiPego()
     {

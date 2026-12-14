@@ -151,8 +151,6 @@ public class GameManager : MonoBehaviour
         Debug.Log("[GAME] Tempo acabou!");
         Debug.Log("[GAME] Personagens levantando a mão...");
 
-        List<GazeAnimation> comPergunta = new();
-
         foreach (GazeAnimation personagem in personagens)
         {
             if (!personagem.TemPergunta())
@@ -163,17 +161,8 @@ public class GameManager : MonoBehaviour
             if (index < 0 || index >= perguntas.Count)
                 continue;
 
-            comPergunta.Add(personagem);
-        }
-
-        if (CoordenadorPlateia.Instancia != null)
-        {
-            CoordenadorPlateia.Instancia.LevantarMaos(comPergunta);
-            return;
-        }
-
-        foreach (GazeAnimation personagem in comPergunta)
             personagem.LevantarMao();
+        }
     }
 
     public async void SelecionarPersonagem(GazeAnimation personagem)
@@ -209,13 +198,7 @@ public class GameManager : MonoBehaviour
 
         AudioClip audio = perguntas[index];
 
-        if (CoordenadorPlateia.Instancia != null)
-            CoordenadorPlateia.Instancia.IniciarPergunta(personagem);
-
         await TocarAudio(audio);
-
-        if (CoordenadorPlateia.Instancia != null)
-            CoordenadorPlateia.Instancia.EncerrarPergunta();
 
         if (TodasPerguntasRespondidas())
         {

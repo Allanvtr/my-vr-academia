@@ -58,7 +58,7 @@ public class NpcIdle : MonoBehaviour
     [Range(0f, 1f)] public float pesoComMaoLevantada = 0.3f;
 
     [Header("Aleatoriedade")]
-    public int semente = 0; // 0 = usa a semente da sessão
+    public int semente = 0; // 0 = semente aleatória a cada execução
 
     private System.Random rng;
     private NpcGaze gaze;
@@ -141,7 +141,7 @@ public class NpcIdle : MonoBehaviour
 
     private void Start()
     {
-        rng = semente != 0 ? new System.Random(semente) : SementeSessao.Criar($"idle:{name}");
+        rng = semente != 0 ? new System.Random(semente) : new System.Random(System.Guid.NewGuid().GetHashCode());
 
         gaze = GetComponent<NpcGaze>();
         gazeAnimation = GetComponent<GazeAnimation>();
@@ -282,16 +282,9 @@ public class NpcIdle : MonoBehaviour
             if (agora < proximoAceno || maoLevantada || fimOlharEmVolta >= 0f || inicioNegacao >= 0f)
                 return;
 
-            int repeticoes = rng.Next(1, 3);
-            if (!PodeIniciar(GestoPlateia.Aceno, duracaoAceno * repeticoes))
-            {
-                proximoAceno = agora + Sortear(1f, 3f);
-                return;
-            }
-
             inicioAceno = agora;
             amplitudeAcenoAtual = Sortear(amplitudeAceno);
-            repeticoesAceno = repeticoes;
+            repeticoesAceno = rng.Next(1, 3);
         }
 
         float decorrido = agora - inicioAceno;
@@ -320,15 +313,8 @@ public class NpcIdle : MonoBehaviour
             if (agora < proximaNegacao || maoLevantada || inicioAceno >= 0f || fimOlharEmVolta >= 0f)
                 return;
 
-            int repeticoes = rng.Next(repeticoesNegacao.x, repeticoesNegacao.y + 1);
-            if (!PodeIniciar(GestoPlateia.Negacao, duracaoNegacao * repeticoes))
-            {
-                proximaNegacao = agora + Sortear(5f, 15f);
-                return;
-            }
-
             inicioNegacao = agora;
-            repeticoesNegacaoAtual = repeticoes;
+            repeticoesNegacaoAtual = rng.Next(repeticoesNegacao.x, repeticoesNegacao.y + 1);
         }
 
         float decorrido = agora - inicioNegacao;
@@ -363,21 +349,8 @@ public class NpcIdle : MonoBehaviour
         if (agora < proximoOlharEmVolta || maoLevantada || inicioAceno >= 0f || inicioNegacao >= 0f)
             return;
 
-        float duracao = Sortear(duracaoOlharEmVolta);
-        if (!PodeIniciar(GestoPlateia.OlharEmVolta, duracao))
-        {
-            proximoOlharEmVolta = agora + Sortear(1f, 4f);
-            return;
-        }
-
         gaze.OlharPara(EscolherPontoParaOlhar());
-        fimOlharEmVolta = agora + duracao;
-    }
-
-    private static bool PodeIniciar(GestoPlateia gesto, float duracao)
-    {
-        CoordenadorPlateia coordenador = CoordenadorPlateia.Instancia;
-        return coordenador == null || coordenador.TentarIniciarGesto(gesto, duracao);
+        fimOlharEmVolta = agora + Sortear(duracaoOlharEmVolta);
     }
 
     private Vector3 EscolherPontoParaOlhar()
@@ -385,8 +358,12 @@ public class NpcIdle : MonoBehaviour
         // Metade das vezes olha para um colega; nas outras, para um ponto qualquer à frente.
         if (rng.NextDouble() < 0.5)
         {
-            List<GazeAnimation> colegas = CoordenadorPlateia.AlunosAtivos();
-            colegas.Remove(gazeAnimation);
+            List<GazeAnimation> colegas = new();
+            foreach (GazeAnimation outro in FindObjectsByType<GazeAnimation>(FindObjectsSortMode.None))
+            {
+                if (outro != gazeAnimation && outro.isActiveAndEnabled)
+                    colegas.Add(outro);
+            }
 
             if (colegas.Count > 0)
                 return colegas[rng.Next(colegas.Count)].PontoOlhar.position;
