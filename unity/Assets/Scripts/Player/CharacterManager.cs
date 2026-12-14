@@ -82,11 +82,13 @@ public class CharacterManager : MonoBehaviour
             indices.Add(i);
         }
 
-        // Embaralha
+        // Embaralha com a semente da sessão, para poder repetir a mesma plateia
+        System.Random rng = SementeSessao.Criar("plateia");
+
         for (int i = 0; i < indices.Count; i++)
         {
             int randomIndex =
-                Random.Range(i, indices.Count);
+                rng.Next(i, indices.Count);
 
             int temp = indices[i];
 
