@@ -28,6 +28,7 @@ public class AndroidIntentReader : MonoBehaviour
                     }
 
                     config.Publico = intent.Call<int>("getIntExtra", "publico", 10);
+                    config.Semente = intent.Call<int>("getIntExtra", "semente", 0);
                 }
 #endif
 
