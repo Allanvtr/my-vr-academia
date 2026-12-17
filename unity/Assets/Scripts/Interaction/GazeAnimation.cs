@@ -4,15 +4,13 @@ public class GazeAnimation : MonoBehaviour
 {
     public Transform pontoOlhar;
 
-    private int perguntaIndex = -1;
     private Animator animator;
 
     private bool maoLevantada = false;
-    private bool perguntaRespondida = false;
+    private int perguntasFeitas = 0;
 
-    public int PerguntaIndex => perguntaIndex;
     public bool MaoLevantada => maoLevantada;
-    public bool PerguntaRespondida => perguntaRespondida;
+    public int PerguntasFeitas => perguntasFeitas;
     public Transform PontoOlhar => pontoOlhar != null ? pontoOlhar : transform;
 
     private void Awake()
@@ -33,34 +31,33 @@ public class GazeAnimation : MonoBehaviour
             Debug.LogError($"Animator não encontrado em {name}!");
     }
 
-    public void DefinirPergunta(int index)
-    {
-        perguntaIndex = index;
-        perguntaRespondida = false;
-        maoLevantada = false;
-        Debug.Log($"[GAZE] {name} recebeu a pergunta {index}");
-    }
-
     public void LevantarMao()
     {
-        if (perguntaRespondida || perguntaIndex < 0) return;
+        if (maoLevantada) return;
+
         maoLevantada = true;
+        animator.ResetTrigger("BaixarMao");
         animator.SetTrigger("PlayAnim");
-        Debug.Log($"[GAZE] {name} levantou a mão. Pergunta: {perguntaIndex}");
+        Debug.Log($"[GAZE] {name} levantou a mão.");
     }
 
     public void BaixarMao()
     {
+        // Sem a mão levantada, o trigger ficaria pendente e abaixaria a mão na próxima vez.
+        if (!maoLevantada) return;
+
         maoLevantada = false;
+        animator.ResetTrigger("PlayAnim");
         animator.SetTrigger("BaixarMao");
         Debug.Log($"[GAZE] {name} baixou a mão.");
     }
 
-    public void MarcarComoRespondida()
+    /// <summary>
+    /// O aluno fez uma pergunta. Ele pode voltar a perguntar se sobrarem perguntas.
+    /// </summary>
+    public void RegistrarPergunta()
     {
-        perguntaRespondida = true;
-        maoLevantada = false;
+        perguntasFeitas++;
+        BaixarMao();
     }
-
-    public bool TemPergunta() => perguntaIndex >= 0 && !perguntaRespondida;
 }
