@@ -8,7 +8,7 @@ public class GazeManager : MonoBehaviour
 
     [Header("Tuning")]
     [Range(0.02f, 0.3f)]
-    public float raioTelaAceitavel = 0.1f; // % da tela até o centro (0 a 1)
+    public float raioTelaAceitavel = 0.1f; // % da tela atï¿½ o centro (0 a 1)
     public float tempoDeOlhar = 1.5f;
     public float velocidadeDecaimento = 1.5f;
 
@@ -100,7 +100,7 @@ public class GazeManager : MonoBehaviour
         List<GazeAnimation> ativos = new();
         foreach (var p in todos)
         {
-            if (p.gameObject.activeInHierarchy && p.MaoLevantada && !p.PerguntaRespondida)
+            if (p.gameObject.activeInHierarchy && p.MaoLevantada)
                 ativos.Add(p);
         }
         return ativos;

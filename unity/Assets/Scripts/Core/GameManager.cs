@@ -22,16 +22,19 @@ public class GameManager : MonoBehaviour
 
     private List<AudioClip> perguntas = new();
 
-    private GazeAnimation[] personagens;
+    // Perguntas ainda não feitas, na ordem recebida do backend.
+    // Cada pergunta vai para o aluno que o apresentador escolher na rodada,
+    // então o tamanho do público não precisa bater com o número de perguntas.
+    private readonly Queue<int> perguntasRestantes = new();
+
+    private System.Random rngPerguntas;
 
     private bool esperandoPergunta = false;
     private bool processandoPergunta = false;
 
     async void Start()
     {
-        personagens = FindObjectsByType<GazeAnimation>(
-            FindObjectsSortMode.None
-        );
+        rngPerguntas = SementeSessao.Criar("perguntas");
 
         config = AndroidIntentReader.GetConfig();
 
@@ -96,6 +99,7 @@ public class GameManager : MonoBehaviour
     private async Task ReceberPerguntas(List<string> audios)
     {
         perguntas.Clear();
+        perguntasRestantes.Clear();
 
         for (int i = 0; i < audios.Count; i++)
         {
@@ -107,6 +111,7 @@ public class GameManager : MonoBehaviour
                 await backend.DownloadAudio(audios[i]);
 
             perguntas.Add(clip);
+            perguntasRestantes.Enqueue(i);
 
             Debug.Log(
                 $"[AUDIO] Pergunta {i} baixada"
@@ -135,7 +140,7 @@ public class GameManager : MonoBehaviour
         if (esperandoPergunta)
             return;
 
-        if (perguntas.Count == 0)
+        if (perguntasRestantes.Count == 0)
             return;
 
         if (cronometro.Terminou())
@@ -151,29 +156,79 @@ public class GameManager : MonoBehaviour
         Debug.Log("[GAME] Tempo acabou!");
         Debug.Log("[GAME] Personagens levantando a mão...");
 
-        List<GazeAnimation> comPergunta = new();
+        List<GazeAnimation> alunos = CoordenadorPlateia.AlunosAtivos();
 
-        foreach (GazeAnimation personagem in personagens)
+        if (alunos.Count == 0)
         {
-            if (!personagem.TemPergunta())
-                continue;
-
-            int index = personagem.PerguntaIndex;
-
-            if (index < 0 || index >= perguntas.Count)
-                continue;
-
-            comPergunta.Add(personagem);
-        }
-
-        if (CoordenadorPlateia.Instancia != null)
-        {
-            CoordenadorPlateia.Instancia.LevantarMaos(comPergunta);
+            Debug.LogWarning("[GAME] Nenhum aluno na plateia para fazer as perguntas.");
+            FinalizarPerguntas();
             return;
         }
 
-        foreach (GazeAnimation personagem in comPergunta)
+        // Levanta a mão quem for preciso para haver uma mão por pergunta restante,
+        // sem passar do tamanho da plateia.
+        int maosDesejadas = Mathf.Min(perguntasRestantes.Count, alunos.Count);
+        List<GazeAnimation> novos = EscolherQuemLevanta(alunos, maosDesejadas);
+
+        Debug.Log($"[GAME] Perguntas restantes: {perguntasRestantes.Count}. Novas mãos: {novos.Count}");
+
+        if (CoordenadorPlateia.Instancia != null)
+        {
+            CoordenadorPlateia.Instancia.LevantarMaos(novos);
+            return;
+        }
+
+        foreach (GazeAnimation personagem in novos)
             personagem.LevantarMao();
+    }
+
+    /// <summary>
+    /// Escolhe quem levanta a mão. Dá preferência a quem perguntou menos vezes;
+    /// o empate é decidido pela semente da sessão.
+    /// </summary>
+    private List<GazeAnimation> EscolherQuemLevanta(List<GazeAnimation> alunos, int maosDesejadas)
+    {
+        List<GazeAnimation> disponiveis = new();
+        int jaLevantadas = 0;
+
+        foreach (GazeAnimation aluno in alunos)
+        {
+            if (aluno.MaoLevantada) jaLevantadas++;
+            else disponiveis.Add(aluno);
+        }
+
+        for (int i = disponiveis.Count - 1; i > 0; i--)
+        {
+            int j = rngPerguntas.Next(i + 1);
+            (disponiveis[i], disponiveis[j]) = (disponiveis[j], disponiveis[i]);
+        }
+
+        // Ordenação estável: mantém o embaralhamento dentro de cada grupo.
+        List<GazeAnimation> ordenados = new();
+        int maximo = 0;
+        foreach (GazeAnimation a in disponiveis) maximo = Mathf.Max(maximo, a.PerguntasFeitas);
+        for (int feitas = 0; feitas <= maximo; feitas++)
+            ordenados.AddRange(disponiveis.FindAll(a => a.PerguntasFeitas == feitas));
+
+        int quantidade = Mathf.Clamp(maosDesejadas - jaLevantadas, 0, ordenados.Count);
+        return ordenados.GetRange(0, quantidade);
+    }
+
+    /// <summary>
+    /// Se sobraram mais mãos levantadas do que perguntas, algumas abaixam.
+    /// </summary>
+    private void AjustarMaosLevantadas()
+    {
+        List<GazeAnimation> levantadas = CoordenadorPlateia.AlunosAtivos().FindAll(a => a.MaoLevantada);
+
+        for (int i = levantadas.Count - 1; i > 0; i--)
+        {
+            int j = rngPerguntas.Next(i + 1);
+            (levantadas[i], levantadas[j]) = (levantadas[j], levantadas[i]);
+        }
+
+        for (int i = perguntasRestantes.Count; i < levantadas.Count; i++)
+            levantadas[i].BaixarMao();
     }
 
     public async void SelecionarPersonagem(GazeAnimation personagem)
@@ -184,28 +239,22 @@ public class GameManager : MonoBehaviour
         if (!esperandoPergunta)
             return;
 
-        if (!personagem.TemPergunta())
+        if (!personagem.MaoLevantada)
             return;
 
-        int index = personagem.PerguntaIndex;
-
-        if (index < 0 || index >= perguntas.Count)
-        {
-            Debug.LogError(
-                $"Pergunta inválida: {index}"
-            );
-
+        if (perguntasRestantes.Count == 0)
             return;
-        }
+
+        int index = perguntasRestantes.Dequeue();
 
         processandoPergunta = true;
         esperandoPergunta = false;
 
         Debug.Log($"[GAME] Personagem selecionado: {personagem.name}");
-        Debug.Log($"[GAME] Personagem index: {index}");
+        Debug.Log($"[GAME] Pergunta {index}. Restantes: {perguntasRestantes.Count}");
 
-        personagem.BaixarMao();
-        personagem.MarcarComoRespondida();
+        personagem.RegistrarPergunta();
+        AjustarMaosLevantadas();
 
         AudioClip audio = perguntas[index];
 
@@ -217,7 +266,7 @@ public class GameManager : MonoBehaviour
         if (CoordenadorPlateia.Instancia != null)
             CoordenadorPlateia.Instancia.EncerrarPergunta();
 
-        if (TodasPerguntasRespondidas())
+        if (perguntasRestantes.Count == 0)
         {
             FinalizarPerguntas();
             return;
@@ -253,20 +302,12 @@ public class GameManager : MonoBehaviour
         Debug.Log("[AUDIO] Pergunta terminou.");
     }
 
-    private bool TodasPerguntasRespondidas()
-    {
-        foreach (GazeAnimation personagem in personagens)
-        {
-            if (personagem.TemPergunta())
-                return false;
-        }
-
-        return true;
-    }
-
     private void FinalizarPerguntas()
     {
         Debug.Log("[GAME] Não existem mais perguntas.");
+
+        foreach (GazeAnimation aluno in CoordenadorPlateia.AlunosAtivos())
+            aluno.BaixarMao();
 
         cronometro.Parar();
 

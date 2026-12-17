@@ -50,15 +50,10 @@ public class CharacterManager : MonoBehaviour
                 continue;
             }
 
-            // O índice da pergunta é definido aqui
-            gaze.DefinirPergunta(i);
-
+            // As perguntas são distribuídas pelo GameManager, rodada a rodada.
             personagensAtivos.Add(gaze);
 
-            Debug.Log(
-                $"[CHARACTER] {personagem.name} → " +
-                $"Pergunta {i}"
-            );
+            Debug.Log($"[CHARACTER] {personagem.name} ativo");
         }
     }
 
