@@ -20,7 +20,7 @@ public class UnityLauncherModule extends ReactContextBaseJavaModule {
     }
 
     @ReactMethod
-    public void openUnityApp(int tempo, String fase, String operationId, int publico) {
+    public void openUnityApp(int tempo, String fase, String operationId, int publico, int ruido, int brilho) {
 
         try {
             Intent intent = new Intent();
@@ -36,6 +36,8 @@ public class UnityLauncherModule extends ReactContextBaseJavaModule {
             intent.putExtra("fase", fase);
             intent.putExtra("operationId", operationId);
             intent.putExtra("publico", publico);
+            intent.putExtra("ruido", ruido);
+            intent.putExtra("brilho", brilho);
             getReactApplicationContext().startActivity(intent);
 
             Toast.makeText(getReactApplicationContext(), "Abrindo Unity!", Toast.LENGTH_SHORT).show();
@@ -44,6 +46,8 @@ public class UnityLauncherModule extends ReactContextBaseJavaModule {
             Log.d("UNITY_TEST", "Fase enviada: " + fase);
             Log.d("UNITY_TEST", "Operation ID enviado: " + operationId);
             Log.d("UNITY_TEST", "Publico enviado: " + publico);
+            Log.d("UNITY_TEST", "Ruido enviado: " + ruido);
+            Log.d("UNITY_TEST", "Brilho enviado: " + brilho);
 
         } catch (Exception e) {
             Toast.makeText(getReactApplicationContext(), "Erro ao abrir Unity", Toast.LENGTH_LONG).show();

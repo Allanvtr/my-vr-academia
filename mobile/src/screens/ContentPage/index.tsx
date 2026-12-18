@@ -76,7 +76,9 @@ export default function ContentPage({ route }: Props){
                 tempoEmSegundos,
                 "Hello from React Native!",
                 response.data.operationId,
-                metricValues.Publico
+                metricValues.Publico,
+                metricValues.Ruido,
+                metricValues.Brilho
             );
 
         } catch (error: any) {
