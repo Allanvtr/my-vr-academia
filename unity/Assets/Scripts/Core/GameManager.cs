@@ -289,6 +289,9 @@ public class GameManager : MonoBehaviour
             return;
         }
 
+        if (RuidoSala.Instancia != null)
+            RuidoSala.Instancia.DefinirPergunta(true);
+
         audioSource.clip = audio;
         audioSource.Play();
 
@@ -298,6 +301,9 @@ public class GameManager : MonoBehaviour
         {
             await Task.Yield();
         }
+
+        if (RuidoSala.Instancia != null)
+            RuidoSala.Instancia.DefinirPergunta(false);
 
         Debug.Log("[AUDIO] Pergunta terminou.");
     }
