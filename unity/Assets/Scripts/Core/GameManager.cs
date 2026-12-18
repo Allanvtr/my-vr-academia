@@ -51,6 +51,13 @@ public class GameManager : MonoBehaviour
             cronometro.SetTime(config.Tempo);
         }
 
+        // Sem apresentação não há operação no backend: a sessão não tem perguntas.
+        if (!config.OperationId.HasValue)
+        {
+            Debug.Log("[CONEXAO] Sem operação: a sessão não terá perguntas.");
+            return;
+        }
+
         StatusResponse status = null;
 
         try
@@ -289,6 +296,9 @@ public class GameManager : MonoBehaviour
             return;
         }
 
+        if (RuidoSala.Instancia != null)
+            RuidoSala.Instancia.DefinirPergunta(true);
+
         audioSource.clip = audio;
         audioSource.Play();
 
@@ -298,6 +308,9 @@ public class GameManager : MonoBehaviour
         {
             await Task.Yield();
         }
+
+        if (RuidoSala.Instancia != null)
+            RuidoSala.Instancia.DefinirPergunta(false);
 
         Debug.Log("[AUDIO] Pergunta terminou.");
     }
