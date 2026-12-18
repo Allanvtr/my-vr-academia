@@ -18,11 +18,17 @@ public class AmbienteSala : MonoBehaviour
 
     public int nivelNoEditor = -1; // -1 = usa o nível da configuração do app
 
+    [Header("Luminárias")]
+    // As lâmpadas (objetos "lampada*") brilham na proporção da luz da sala.
+    // 1 deixa a lâmpada branca no nível 10; mais que 1 só importa com pós-processamento.
+    [Range(0f, 2f)] public float emissaoDasLuminarias = 1f;
+
     private readonly Dictionary<Light, float> intensidadesOriginais = new();
     private float ambienteOriginal;
     private float reflexoOriginal;
     private Material ceu;
     private float exposicaoOriginal;
+    private readonly List<Material> luminarias = new();
 
     public int NivelAtual { get; private set; } = NivelMaximo;
 
@@ -48,6 +54,12 @@ public class AmbienteSala : MonoBehaviour
         // Devolve o céu original, para não vazar o material copiado.
         if (ceu != null)
             Destroy(ceu);
+
+        foreach (Material material in luminarias)
+        {
+            if (material != null)
+                Destroy(material);
+        }
     }
 
     /// <summary>
@@ -78,6 +90,13 @@ public class AmbienteSala : MonoBehaviour
         if (ceu != null)
             ceu.SetFloat("_Exposure", exposicaoOriginal * fator);
 
+        Color emissao = Color.white * (emissaoDasLuminarias * fator);
+        foreach (Material material in luminarias)
+        {
+            if (material != null)
+                material.SetColor("_EmissionColor", emissao);
+        }
+
         // A luz ambiente vem do céu e só é recalculada sob pedido.
         DynamicGI.UpdateEnvironment();
 
@@ -88,6 +107,17 @@ public class AmbienteSala : MonoBehaviour
     {
         foreach (Light luz in FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             intensidadesOriginais[luz] = luz.intensity;
+
+        // Cada lâmpada ganha uma cópia do material, para o asset do projeto não mudar.
+        foreach (Renderer renderer in FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (!renderer.gameObject.name.StartsWith("lampada")) continue;
+
+            Material copia = renderer.material;
+            copia.EnableKeyword("_EMISSION");
+            copia.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            luminarias.Add(copia);
+        }
 
         ambienteOriginal = RenderSettings.ambientIntensity;
         reflexoOriginal = RenderSettings.reflectionIntensity;
