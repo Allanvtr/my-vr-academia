@@ -22,7 +22,7 @@ public class AndroidIntentReader : MonoBehaviour
                     {
                         config.OperationId = operationId;
                     }
-                    else
+                    else if (!string.IsNullOrEmpty(operacaoIdString))
                     {
                         Debug.LogError($"[CONFIG] OperacaoId inválido: {operacaoIdString}");
                     }

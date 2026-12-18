@@ -49,7 +49,22 @@ export default function ContentPage({ route }: Props){
         }
     };
 
+    // Sem perguntas não há o que gerar a partir da apresentação, então ela é opcional.
+    const semPerguntas = metricValues.Perguntas === 0;
+
     const startScene = async () => {
+        if (semPerguntas) {
+            NativeModules.UnityLauncher.openUnityApp(
+                metricValues.Tempo * 30,
+                "Hello from React Native!",
+                "",
+                metricValues.Publico,
+                metricValues.Ruido,
+                metricValues.Brilho
+            );
+            return;
+        }
+
         if (selectedFile == null) {
             setErrorMessage(true);
             return;
@@ -120,16 +135,20 @@ export default function ContentPage({ route }: Props){
                 Apresentação
             </S.SectionTitle>
             <S.FileDescription>
-                Insira a sua apresentação. Ela será utilizada para gerar perguntas e auxiliar na sua preparação.
+                {semPerguntas
+                    ? "Sem perguntas, a apresentação não é necessária."
+                    : "Insira a sua apresentação. Ela será utilizada para gerar perguntas e auxiliar na sua preparação."}
             </S.FileDescription>
-                <S.FileButton onPress={pickFile}>
-                    <S.FileButtonText>
-                        {selectedFile
-                            ? selectedFile.name
-                            : "Selecionar Arquivo"}
-                    </S.FileButtonText>
-                </S.FileButton>
-                {errorMessage &&
+                {!semPerguntas &&
+                    <S.FileButton onPress={pickFile}>
+                        <S.FileButtonText>
+                            {selectedFile
+                                ? selectedFile.name
+                                : "Selecionar Arquivo"}
+                        </S.FileButtonText>
+                    </S.FileButton>
+                }
+                {errorMessage && !semPerguntas &&
                     <ErrorMessage>
                         Erro! Insira uma apresentação para iniciar a cena.
                     </ErrorMessage>
