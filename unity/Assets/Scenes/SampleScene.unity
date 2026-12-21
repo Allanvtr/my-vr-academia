@@ -4700,7 +4700,7 @@ MonoBehaviour:
   ruido: {fileID: 8300000, guid: 6bf1914c0e6ce6f4dbe96dec7c358c3e, type: 3}
   fatorDuranteAPergunta: 0.3
   segundosDeTransicao: 0.5
-  nivelNoEditor: 1
+  nivelNoEditor: -1
 --- !u!1 &1912307141
 GameObject:
   m_ObjectHideFlags: 0
