@@ -9,7 +9,7 @@ public class SignalRService
     private HubConnection connection;
     public event Action<List<string>> AudioGenerated;
 
-    public async Task ConnectAsync(/*Guid operationId*/)
+    public async Task ConnectAsync(Guid? operationId)
     {
         try
         {
@@ -71,11 +71,15 @@ public class SignalRService
 
             Debug.Log("[CONEXAO] Conectado ao Hub");
 
-            // await connection.InvokeAsync(
-            //     "JoinOperation",
-            //     operationId);
+            // O backend envia o aviso só para quem está no grupo da operação.
+            if (operationId.HasValue)
+            {
+                await connection.InvokeAsync(
+                    "JoinOperation",
+                    operationId.Value.ToString());
 
-            Debug.Log("[CONEXAO] Entrou no grupo");
+                Debug.Log("[CONEXAO] Entrou no grupo");
+            }
         }
         catch (Exception ex)
         {

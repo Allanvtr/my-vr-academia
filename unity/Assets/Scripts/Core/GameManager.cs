@@ -29,6 +29,9 @@ public class GameManager : MonoBehaviour
 
     private System.Random rngPerguntas;
 
+    // As perguntas podem chegar pelo status ou pelo SignalR; só a primeira vale.
+    private bool perguntasRecebidas = false;
+
     private bool esperandoPergunta = false;
     private bool processandoPergunta = false;
 
@@ -84,20 +87,51 @@ public class GameManager : MonoBehaviour
                 $"Status: {status.status}"
             );
 
-            await ReceberPerguntas(status.audioUrl);
-
-            IniciarFluxoPerguntas();
+            await ReceberUmaVez(status.audioUrl);
         }
         else
         {
             Debug.Log("[CONEXAO] Indo para SignalR");
 
-            await signalR.ConnectAsync();
+            await signalR.ConnectAsync(config.OperationId);
+
+            await VerificarStatusAposConectar();
+        }
+    }
+
+    /// <summary>
+    /// O backend pode terminar antes de a conexão com o SignalR ficar pronta, e o aviso se perderia.
+    /// Depois de conectar, consulta o status mais uma vez.
+    /// </summary>
+    private async Task VerificarStatusAposConectar()
+    {
+        try
+        {
+            StatusResponse status = await backend.BuscarStatus(config.OperationId);
+
+            Debug.Log($"[CONEXAO] Status após conectar: {status.status}");
+
+            if (status.status == "Completed")
+                await ReceberUmaVez(status.audioUrl);
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError("[CONEXAO] Erro ao consultar o status após conectar: " + ex.Message);
         }
     }
 
     private async void OnAudioGenerated(List<string> audios)
     {
+        await ReceberUmaVez(audios);
+    }
+
+    private async Task ReceberUmaVez(List<string> audios)
+    {
+        if (perguntasRecebidas)
+            return;
+
+        perguntasRecebidas = true;
+
         await ReceberPerguntas(audios);
 
         IniciarFluxoPerguntas();

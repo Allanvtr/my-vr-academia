@@ -41,10 +41,8 @@ namespace VrAudioCena.WebApi.Core.Handlers
                 _logger.LogInformation($"Audio file {i + 1}/{audioFiles.Count} generated: {audioFiles[i]}");
             }
 
-            // await _hubContext.Clients.Group(notification.operationId.ToString())
-            //     .SendAsync("AudioGenerated", audioFiles, cancellationToken);
-
-            await _hubContext.Clients.All.SendAsync("AudioGenerated", audioFiles, cancellationToken);
+            await _hubContext.Clients.Group(notification.operationId.ToString())
+                .SendAsync("AudioGenerated", audioFiles, cancellationToken);
         }
     }
 }
